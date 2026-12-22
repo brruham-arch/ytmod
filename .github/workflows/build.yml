@@ -1,0 +1,21 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dex
+        run: |
+          SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          JAR=$(ls $SDK/platforms/*/android.jar | sort -V | tail -1)
+          BT=$(ls -d $SDK/build-tools/*/ | sort -V | tail -1)
+          mkdir -p cls out
+          javac -Xlint:-options -source 8 -target 8 -bootclasspath $JAR -d cls Yt.java
+          ${BT}d8 --lib $JAR --output out $(find cls -name '*.class')
+          mv out/classes.dex out/ytmod.dex
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytmod
+          path: out/ytmod.dex
