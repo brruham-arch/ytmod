@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.graphics.drawable.GradientDrawable;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.SeekBar;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -23,13 +24,31 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
     static final String UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     static final String JS = "(function(){if(window.__yt)return;window.__yt=1;"
         + "function send(n,d){try{YT.ev(n,JSON.stringify(d||{}))}catch(e){}}"
-        + "function info(){var v=document.querySelector('video'),p=document.getElementById('movie_player'),o={};"
+        + "function P(){return document.getElementById('movie_player')}"
+        + "function V(){return document.querySelector('video')}"
+        + "function info(){var v=V(),p=P(),o={};"
         + "if(v){o.t=v.currentTime;o.d=v.duration;o.paused=v.paused;o.rate=v.playbackRate}"
         + "try{var g=p.getVideoData();o.id=g.video_id;o.title=g.title}catch(e){}return o}"
-        + "['play','pause','ended','ratechange'].forEach(function(n){document.addEventListener(n,function(e){if(e.target.tagName=='VIDEO')send(n,info())},true)});"
-        + "window.addEventListener('yt-navigate-finish',function(){send('navigate',{url:location.href})});"
-        + "setInterval(function(){var v=document.querySelector('video');if(v&&!v.paused)send('tick',info())},5000);"
-        + "send('hooked',{url:location.href})})()";
+        + "var CSS='html,body{overflow:hidden!important;background:#000!important}"
+        + "#movie_player{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important;background:#000!important}"
+        + "#movie_player video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}"
+        + ".ytp-chrome-bottom,.ytp-gradient-bottom,.ytp-gradient-top,.ytp-chrome-top,.ytp-ce-element,.ytp-pause-overlay,.ytp-endscreen-content,.ytp-cards-teaser,.ytp-paid-content-overlay{display:none!important}';"
+        + "function clean(on){var s=document.getElementById('__yc');"
+        + "if(on){if(!s){s=document.createElement('style');s.id='__yc';s.textContent=CSS;document.head.appendChild(s)}}else if(s)s.remove()}"
+        + "var cur=-1,n=0;"
+        + "function chk(){var on=location.pathname=='/watch'?1:0;if(on!==cur){cur=on;clean(on);try{YT.mode(on)}catch(e){}window.dispatchEvent(new Event('resize'))}}"
+        + "['play','pause','ended','ratechange'].forEach(function(k){document.addEventListener(k,function(e){if(e.target.tagName=='VIDEO')send(k,info())},true)});"
+        + "window.addEventListener('yt-navigate-finish',function(){send('navigate',{url:location.href});chk()});"
+        + "setInterval(function(){chk();var v=V();if(v&&isFinite(v.duration)){try{YT.st(v.currentTime,v.duration,v.paused?1:0,v.playbackRate)}catch(e){}"
+        + "n++;if(n%10==0&&!v.paused)send('tick',info())}},500);"
+        + "window.__cmd=function(c,a){var p=P(),v=V();"
+        + "if(c=='toggle'){if(v){if(v.paused)v.play();else v.pause()}}"
+        + "else if(c=='seek'){if(p)p.seekTo(a,true)}"
+        + "else if(c=='rate'){if(p)p.setPlaybackRate(a)}"
+        + "else if(c=='loop'){if(v)v.loop=!v.loop}};"
+        + "chk();send('hooked',{url:location.href})})()";
+    static final float[] RATES = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
+    static final Handler H = new Handler(Looper.getMainLooper());
     static Yt ui;
     static String pkg = "";
     final String url;
@@ -37,6 +56,12 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
     LinearLayout root;
     TextView title, closeB, grip;
     View fr;
+    LinearLayout bar;
+    TextView play, tm, spd, lp, back, home;
+    SeekBar sk;
+    boolean drag, loopOn;
+    double dur;
+    int ri = 2;
     float d, dx, dy;
     int w, h, sw, sh;
     WebView wv;
@@ -66,6 +91,14 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         @JavascriptInterface
         public void ev(String name, String json) {
             log(name + " " + json);
+        }
+        @JavascriptInterface
+        public void st(double t, double d, int p, double r) {
+            if (ui != null) ui.hSt(t, d, p == 1, r);
+        }
+        @JavascriptInterface
+        public void mode(int on) {
+            if (ui != null) ui.hMode(on == 1);
         }
     }
 
@@ -104,6 +137,8 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
             root.setBackgroundColor(0xFF16171B);
             root.setClickable(true);
             LinearLayout head = new LinearLayout(a);
+            back = tb(head, "\u25C0", 16, 0xFFFFFFFF);
+            home = tb(head, "\u2302", 18, 0xFFFFFFFF);
             title = new TextView(a);
             title.setText("YouTube");
             title.setTextColor(Color.WHITE);
@@ -122,6 +157,32 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
             head.addView(closeB, new LinearLayout.LayoutParams(dp(36), dp(30)));
             root.addView(head);
             root.addView(wv, new LinearLayout.LayoutParams(-1, 0, 1));
+            bar = new LinearLayout(a);
+            bar.setBackgroundColor(0xFF1E1F24);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            play = tb(bar, "\u25B6", 16, 0xFFFFFFFF);
+            tm = new TextView(a);
+            tm.setText("0:00 / 0:00");
+            tm.setTextColor(Color.WHITE);
+            tm.setTextSize(11);
+            bar.addView(tm);
+            sk = new SeekBar(a);
+            sk.setMax(1000);
+            sk.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(SeekBar x, int p, boolean u) {
+                    if (u) tm.setText(fmt(p / 1000.0 * dur) + " / " + fmt(dur));
+                }
+                public void onStartTrackingTouch(SeekBar x) { drag = true; }
+                public void onStopTrackingTouch(SeekBar x) {
+                    drag = false;
+                    js("'seek'," + (x.getProgress() / 1000.0 * dur));
+                }
+            });
+            bar.addView(sk, new LinearLayout.LayoutParams(0, dp(30), 1));
+            spd = tb(bar, "1.0x", 11, 0xFFFFFFFF);
+            lp = tb(bar, "\u21BB", 16, 0xFFFFFFFF);
+            bar.setVisibility(View.GONE);
+            root.addView(bar, new LinearLayout.LayoutParams(-1, dp(34)));
             LinearLayout foot = new LinearLayout(a);
             foot.setGravity(Gravity.END);
             grip = new TextView(a);
@@ -144,8 +205,53 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
 
     int dp(int v) { return (int) (v * d); }
 
+    TextView tb(LinearLayout p, String t, int sz, int c) {
+        TextView x = new TextView(a);
+        x.setText(t);
+        x.setTextColor(c);
+        x.setTextSize(sz);
+        x.setGravity(Gravity.CENTER);
+        x.setOnClickListener(this);
+        p.addView(x, new LinearLayout.LayoutParams(dp(sz > 12 ? 36 : 44), dp(30)));
+        return x;
+    }
+
+    void js(String args) {
+        wv.evaluateJavascript("window.__cmd&&window.__cmd(" + args + ")", null);
+    }
+
+    static String fmt(double s) {
+        int x = (int) s;
+        return (x / 60) + ":" + (x % 60 < 10 ? "0" : "") + (x % 60);
+    }
+
+    void hSt(final double t, final double dd, final boolean paused, final double r) {
+        H.post(new Runnable() {
+            public void run() {
+                dur = dd;
+                play.setText(paused ? "\u25B6" : "II");
+                spd.setText(((float) r) + "x");
+                if (!drag && dd > 0) {
+                    sk.setProgress((int) (t / dd * 1000));
+                    tm.setText(fmt(t) + " / " + fmt(dd));
+                }
+            }
+        });
+    }
+
+    void hMode(final boolean on) {
+        H.post(new Runnable() {
+            public void run() { bar.setVisibility(on ? View.VISIBLE : View.GONE); }
+        });
+    }
+
     public void onClick(View v) {
         if (v == closeB) root.setVisibility(View.GONE);
+        else if (v == back) { if (wv.canGoBack()) wv.goBack(); }
+        else if (v == home) wv.loadUrl("https://www.youtube.com");
+        else if (v == play) js("'toggle'");
+        else if (v == spd) { ri = (ri + 1) % RATES.length; js("'rate'," + RATES[ri]); }
+        else if (v == lp) { loopOn = !loopOn; lp.setTextColor(loopOn ? 0xFF8AB4F8 : Color.WHITE); js("'loop'"); }
     }
 
     public boolean onTouch(View v, MotionEvent e) {
