@@ -30,9 +30,9 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         + "if(v){o.t=v.currentTime;o.d=v.duration;o.paused=v.paused;o.rate=v.playbackRate}"
         + "try{var g=p.getVideoData();o.id=g.video_id;o.title=g.title}catch(e){}return o}"
         + "var CSS='html,body{overflow:hidden!important;background:#000!important}"
-        + "#movie_player{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important;background:#000!important}"
-        + "#movie_player video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}"
-        + ".ytp-chrome-bottom,.ytp-gradient-bottom,.ytp-gradient-top,.ytp-chrome-top,.ytp-ce-element,.ytp-pause-overlay,.ytp-endscreen-content,.ytp-cards-teaser,.ytp-paid-content-overlay,#cinematics{display:none!important}.html5-video-container{width:100vw!important;height:100vh!important}';"
+        + "#movie_player{position:fixed!important;top:0!important;left:0!important;width:var(--yw,100vw)!important;height:var(--yh,100vh)!important;z-index:2147483647!important;background:#000!important}"
+        + "#movie_player video{width:var(--yw,100vw)!important;height:var(--yh,100vh)!important;left:0!important;top:0!important;object-fit:contain!important}"
+        + ".ytp-chrome-bottom,.ytp-gradient-bottom,.ytp-gradient-top,.ytp-chrome-top,.ytp-ce-element,.ytp-pause-overlay,.ytp-endscreen-content,.ytp-cards-teaser,.ytp-paid-content-overlay,#cinematics,ytd-masthead,#masthead-container{display:none!important}.html5-video-container{width:var(--yw,100vw)!important;height:var(--yh,100vh)!important}';"
         + "function clean(on){var s=document.getElementById('__yc');"
         + "if(on){if(!s){s=document.createElement('style');s.id='__yc';s.textContent=CSS;document.head.appendChild(s)}}else if(s)s.remove()}"
         + "(function(){var s=document.createElement('style');s.textContent='ytd-ad-slot-renderer,ytd-display-ad-renderer,ytd-promoted-sparkles-web-renderer,ytd-banner-promo-renderer,#player-ads,.ytp-ad-overlay-container{display:none!important}';document.head.appendChild(s)})();"
@@ -41,6 +41,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         + "if(!window.__am){window.__am=1;v.muted=true}if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration}"
         + "else if(window.__am){window.__am=0;v.muted=false}"
         + "var c=document.querySelector('.ytp-ad-overlay-close-button');if(c)c.click()}"
+        + "window.__fit=function(w,h){var s=document.documentElement.style;s.setProperty('--yw',w+'px');s.setProperty('--yh',h+'px');send('size',{iw:innerWidth,ih:innerHeight,w:w,h:h})};"
         + "var cur=-1,n=0;"
         + "function chk(){var on=location.pathname=='/watch'?1:0;if(on!==cur){cur=on;clean(on);try{YT.mode(on)}catch(e){}window.dispatchEvent(new Event('resize'))}}"
         + "['play','pause','ended','ratechange'].forEach(function(k){document.addEventListener(k,function(e){if(e.target.tagName=='VIDEO')send(k,info())},true)});"
@@ -130,6 +131,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
                 }
                 public void onPageFinished(WebView v, String u) {
                     v.evaluateJavascript(JS, null);
+                    fit();
                     if (title != null) title.setText(v.getTitle());
                 }
             });
@@ -247,7 +249,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
 
     void hMode(final boolean on) {
         H.post(new Runnable() {
-            public void run() { bar.setVisibility(on ? View.VISIBLE : View.GONE); }
+            public void run() { bar.setVisibility(on ? View.VISIBLE : View.GONE); rz(); }
         });
     }
 
@@ -285,11 +287,17 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         return true;
     }
 
+    void fit() {
+        int cw = (int) (wv.getWidth() / d), ch = (int) (wv.getHeight() / d);
+        if (cw > 0 && ch > 0) wv.evaluateJavascript("window.__fit&&window.__fit(" + cw + "," + ch + ")", null);
+    }
+
     void rz() {
         int[] t = {150, 600, 1500};
         for (int i = 0; i < t.length; i++) {
             wv.postDelayed(new Runnable() {
                 public void run() {
+                    fit();
                     wv.evaluateJavascript("window.dispatchEvent(new Event('resize'))", null);
                 }
             }, t[i]);
