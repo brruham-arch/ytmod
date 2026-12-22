@@ -139,12 +139,15 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setUserAgentString(UA);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         wv.addJavascriptInterface(new Bridge(), "YT");
         wv.setWebViewClient(new WebViewClient() {
             public boolean shouldOverrideUrlLoading(WebView v, String u) { return !u.startsWith("http"); }
             public void onPageFinished(WebView v, String u) {
                 v.evaluateJavascript(JS, null);
+                zoom();
                 if (title != null) title.setText(v.getTitle());
             }
         });
@@ -155,6 +158,14 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
             }
         });
         wv.loadUrl(url);
+    }
+
+    void zoom() {
+        if (wv.getWidth() == 0) return;
+        int vw = (int) (wv.getWidth() / d / us);
+        wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');"
+            + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}"
+            + "m.content='width=" + vw + "'})()", null);
     }
 
     int dp(int v) { return (int) (v * d * us); }
@@ -344,6 +355,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         for (int i = 0; i < t.length; i++) {
             wv.postDelayed(new Runnable() {
                 public void run() {
+                    zoom();
                     wv.evaluateJavascript("window.__fit&&window.__fit();window.dispatchEvent(new Event('resize'))", null);
                 }
             }, t[i]);
