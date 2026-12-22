@@ -162,7 +162,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
 
     void zoom() {
         if (wv.getWidth() == 0) return;
-        int vw = (int) (wv.getWidth() / d / us);
+        int vw = (int) (wv.getWidth() / d / (us * 0.75f));
         wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');"
             + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}"
             + "m.content='width=" + vw + "'})()", null);
