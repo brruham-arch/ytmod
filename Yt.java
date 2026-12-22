@@ -32,14 +32,20 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         + "var CSS='html,body{overflow:hidden!important;background:#000!important}"
         + "#movie_player{position:fixed!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important;background:#000!important}"
         + "#movie_player video{width:100vw!important;height:100vh!important;left:0!important;top:0!important;object-fit:contain!important}"
-        + ".ytp-chrome-bottom,.ytp-gradient-bottom,.ytp-gradient-top,.ytp-chrome-top,.ytp-ce-element,.ytp-pause-overlay,.ytp-endscreen-content,.ytp-cards-teaser,.ytp-paid-content-overlay{display:none!important}';"
+        + ".ytp-chrome-bottom,.ytp-gradient-bottom,.ytp-gradient-top,.ytp-chrome-top,.ytp-ce-element,.ytp-pause-overlay,.ytp-endscreen-content,.ytp-cards-teaser,.ytp-paid-content-overlay,#cinematics{display:none!important}.html5-video-container{width:100vw!important;height:100vh!important}';"
         + "function clean(on){var s=document.getElementById('__yc');"
         + "if(on){if(!s){s=document.createElement('style');s.id='__yc';s.textContent=CSS;document.head.appendChild(s)}}else if(s)s.remove()}"
+        + "(function(){var s=document.createElement('style');s.textContent='ytd-ad-slot-renderer,ytd-display-ad-renderer,ytd-promoted-sparkles-web-renderer,ytd-banner-promo-renderer,#player-ads,.ytp-ad-overlay-container{display:none!important}';document.head.appendChild(s)})();"
+        + "function ads(){var p=P(),v=V();if(!p||!v)return;var ad=p.classList.contains('ad-showing');"
+        + "if(ad){var b=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(b)b.click();"
+        + "if(!window.__am){window.__am=1;v.muted=true}if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration}"
+        + "else if(window.__am){window.__am=0;v.muted=false}"
+        + "var c=document.querySelector('.ytp-ad-overlay-close-button');if(c)c.click()}"
         + "var cur=-1,n=0;"
         + "function chk(){var on=location.pathname=='/watch'?1:0;if(on!==cur){cur=on;clean(on);try{YT.mode(on)}catch(e){}window.dispatchEvent(new Event('resize'))}}"
         + "['play','pause','ended','ratechange'].forEach(function(k){document.addEventListener(k,function(e){if(e.target.tagName=='VIDEO')send(k,info())},true)});"
         + "window.addEventListener('yt-navigate-finish',function(){send('navigate',{url:location.href});chk()});"
-        + "setInterval(function(){chk();var v=V();if(v&&isFinite(v.duration)){try{YT.st(v.currentTime,v.duration,v.paused?1:0,v.playbackRate)}catch(e){}"
+        + "setInterval(function(){chk();ads();var v=V();if(v&&isFinite(v.duration)){try{YT.st(v.currentTime,v.duration,v.paused?1:0,v.playbackRate)}catch(e){}"
         + "n++;if(n%10==0&&!v.paused)send('tick',info())}},500);"
         + "window.__cmd=function(c,a){var p=P(),v=V();"
         + "if(c=='toggle'){if(v){if(v.paused)v.play();else v.pause()}}"
@@ -274,8 +280,20 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
             p.width = w;
             p.height = h;
             root.setLayoutParams(p);
+            rz();
         }
         return true;
+    }
+
+    void rz() {
+        int[] t = {150, 600, 1500};
+        for (int i = 0; i < t.length; i++) {
+            wv.postDelayed(new Runnable() {
+                public void run() {
+                    wv.evaluateJavascript("window.dispatchEvent(new Event('resize'))", null);
+                }
+            }, t[i]);
+        }
     }
 
     void frame() {
