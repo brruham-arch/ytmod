@@ -39,7 +39,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         + "function ads(){var p=P(),v=V();if(!p||!v)return;var ad=p.classList.contains('ad-showing');"
         + "if(ad){var b=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(b)b.click();"
         + "if(!window.__am){window.__am=1;v.muted=true}if(isFinite(v.duration)&&v.duration>0)v.currentTime=v.duration}"
-        + "else if(window.__am){window.__am=0;v.muted=false}"
+        + "else if(window.__am){window.__am=0;v.muted=!!window.__mu}"
         + "var c=document.querySelector('.ytp-ad-overlay-close-button');if(c)c.click()}"
         + "window.__fit=function(){var s=document.documentElement.style;s.setProperty('--yw',innerWidth+'px');s.setProperty('--yh',innerHeight+'px')};"
         + "var cur=-1,n=0;"
@@ -52,7 +52,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         + "if(c=='toggle'){if(v){if(v.paused)v.play();else v.pause()}}"
         + "else if(c=='seek'){if(p)p.seekTo(a,true)}"
         + "else if(c=='rate'){if(p)p.setPlaybackRate(a)}"
-        + "else if(c=='loop'){if(v)v.loop=!v.loop}};"
+        + "else if(c=='loop'){if(v)v.loop=!v.loop}else if(c=='skip'){if(p)p.seekTo(p.getCurrentTime()+a,true)}else if(c=='mute'){window.__mu=a;if(v)v.muted=!!a}else if(c=='next'){var b=document.querySelector('.ytp-next-button');if(b)b.click();else if(p&&p.nextVideo)p.nextVideo()}};"
         + "chk();send('hooked',{url:location.href})})()";
     static final float[] RATES = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
     static final Handler H = new Handler(Looper.getMainLooper());
@@ -74,6 +74,11 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
     int w, h, sw, sh, uis = 60, ri = 2;
     boolean drag, loopOn, isFloat, watch;
     double dur;
+
+    static final float[] ALPHA = {1f, 0.75f, 0.5f, 0.3f};
+    TextView rw, ff, nx, mu, cr, al, lk, fRew, fFwd, fNext, fMute, fAlpha, fLock;
+    boolean muted, locked;
+    int ai;
 
     Yt(String u) { url = u; }
 
@@ -147,6 +152,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
             public boolean shouldOverrideUrlLoading(WebView v, String u) { return !u.startsWith("http"); }
             public void onPageFinished(WebView v, String u) {
                 v.evaluateJavascript(JS, null);
+                if (muted) js("'mute',1");
                 zoom();
                 if (title != null) title.setText(v.getTitle());
             }
@@ -154,7 +160,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         wv.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, MotionEvent e) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) poke();
-                return false;
+                return locked;
             }
         });
         wv.loadUrl(url);
@@ -166,6 +172,45 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         wv.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');"
             + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}"
             + "m.content='width=" + vw + "'})()", null);
+    }
+
+    void ikon() {
+        String m = muted ? "\uD83D\uDD07" : "\uD83D\uDD0A";
+        mu.setText(m);
+        fMute.setText(m);
+        int bg = locked ? 0xFF2F5FA8 : 0;
+        lk.setBackgroundColor(bg);
+        fLock.setAlpha(locked ? 1f : 0.6f);
+    }
+
+    boolean extra(View v) {
+        if (v == rw || v == fRew) js("'skip',-10");
+        else if (v == ff || v == fFwd) js("'skip',10");
+        else if (v == nx || v == fNext) js("'next'");
+        else if (v == mu || v == fMute) { muted = !muted; js("'mute'," + (muted ? 1 : 0)); ikon(); }
+        else if (v == al || v == fAlpha) { ai = (ai + 1) % ALPHA.length; root.setAlpha(ALPHA[ai]); }
+        else if (v == lk || v == fLock) { locked = !locked; ikon(); }
+        else if (v == cr) tanya();
+        else return false;
+        return true;
+    }
+
+    void cari(String q) {
+        if (q.trim().length() == 0) return;
+        root.setVisibility(View.VISIBLE);
+        wv.loadUrl("https://www.youtube.com/results?search_query=" + android.net.Uri.encode(q.trim()));
+    }
+
+    void tanya() {
+        try {
+            final android.widget.EditText e = new android.widget.EditText(a);
+            e.setSingleLine(true);
+            new android.app.AlertDialog.Builder(a).setTitle("Cari YouTube").setView(e)
+                .setPositiveButton("Cari", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface x, int i) { cari(e.getText().toString()); }
+                })
+                .setNegativeButton("Batal", null).show();
+        } catch (Throwable t) { log("cari error " + t); }
     }
 
     int dp(int v) { return (int) (v * d * us); }
@@ -221,6 +266,9 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         title.setPadding(dp(8), 0, 0, 0);
         title.setOnTouchListener(this);
         head.addView(title, new LinearLayout.LayoutParams(0, dp(30), 1));
+        cr = tb(head, "\uD83D\uDD0D", 14);
+        al = tb(head, "\u25D0", 16);
+        lk = tb(head, "\uD83D\uDD12", 14);
         fBtn = tb(head, "\u25F1", 16);
         closeB = tb(head, "\u2715", 16);
         closeB.setTextColor(0xFFFF6B6B);
@@ -229,7 +277,11 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         bar = new LinearLayout(a);
         bar.setBackgroundColor(0xFF1E1F24);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        rw = tb(bar, "-10", 11);
         play = tb(bar, "\u25B6", 16);
+        ff = tb(bar, "+10", 11);
+        nx = tb(bar, "\u23ED", 16);
+        mu = tb(bar, "\uD83D\uDD0A", 14);
         tm = new TextView(a);
         tm.setText("0:00 / 0:00");
         tm.setTextColor(Color.WHITE);
@@ -270,6 +322,16 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         fGrip = ob("\u25E2", Gravity.BOTTOM | Gravity.END, 40, 34);
         fMove.setOnTouchListener(this);
         fGrip.setOnTouchListener(this);
+        fRew = ob("-10", Gravity.CENTER, 44, 38);
+        fRew.setTranslationX(-dp(62));
+        fFwd = ob("+10", Gravity.CENTER, 44, 38);
+        fFwd.setTranslationX(dp(62));
+        fLock = ob("\uD83D\uDD12", Gravity.TOP | Gravity.CENTER_HORIZONTAL, 40, 34);
+        fLock.setTranslationX(-dp(26));
+        fAlpha = ob("\u25D0", Gravity.TOP | Gravity.CENTER_HORIZONTAL, 40, 34);
+        fAlpha.setTranslationX(dp(26));
+        fMute = ob("\uD83D\uDD0A", Gravity.BOTTOM | Gravity.START, 40, 34);
+        fNext = ob("\u23ED", Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 40, 34);
         root.addView(ov, new FrameLayout.LayoutParams(-1, -1));
         a.addContentView(root, new FrameLayout.LayoutParams(w, h, Gravity.TOP | Gravity.LEFT));
         root.setX(px < 0 ? (sw - w) / 2 : px);
@@ -295,6 +357,8 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
                 sp.edit().putInt("ui", uis).apply();
                 rebuild();
                 log("skala " + uis);
+            } else if (c.startsWith("cari ")) {
+                cari(c.substring(5));
             } else if (c.equals("float")) {
                 isFloat = !isFloat;
                 applyLayout();
@@ -303,6 +367,8 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
     }
 
     void applyLayout() {
+        root.setAlpha(ALPHA[ai]);
+        ikon();
         int v = isFloat ? View.GONE : View.VISIBLE;
         head.setVisibility(v);
         foot.setVisibility(v);
@@ -364,6 +430,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
 
     public void onClick(View v) {
         if (isFloat) poke();
+        if (extra(v)) return;
         if (v == closeB) root.setVisibility(View.GONE);
         else if (v == back) { if (wv.canGoBack()) wv.goBack(); }
         else if (v == home) wv.loadUrl("https://www.youtube.com");
@@ -379,6 +446,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
     public boolean onTouch(View v, MotionEvent e) {
         int act = e.getActionMasked();
         if (v == fMove || v == fGrip) poke();
+        if (locked) return true;
         if (act == MotionEvent.ACTION_DOWN) {
             dx = e.getRawX() - (mv(v) ? root.getX() : w);
             dy = e.getRawY() - (mv(v) ? root.getY() : h);
