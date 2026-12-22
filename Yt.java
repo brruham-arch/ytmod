@@ -181,6 +181,7 @@ public class Yt implements Runnable, View.OnTouchListener, View.OnClickListener 
         int bg = locked ? 0xFF2F5FA8 : 0;
         lk.setBackgroundColor(bg);
         fLock.setAlpha(locked ? 1f : 0.6f);
+        for (View x : new View[]{fMove, fExit, fPlay, fGrip, fRew, fFwd, fAlpha, fNext, fMute}) x.setVisibility(locked ? View.GONE : View.VISIBLE);
     }
 
     boolean extra(View v) {
